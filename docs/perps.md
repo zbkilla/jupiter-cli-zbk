@@ -177,6 +177,7 @@ jup perps open --asset SOL --side long --amount 0.2 --leverage 2 --dry-run
 - `--asset` must be SOL, BTC, or ETH; other markets error with a pointer to `jup perps jtx open`
 - `--tp` and `--sl` cannot be combined with `--limit` (use `jup perps set` once the order fills); they pay out in the `--input` token
 - `--dry-run` previews the order without signing. The API simulates the transaction, returning entry price, size, leverage, liquidation price, and fees.
+- A limit order's `liquidationPriceUsd` is quoted as if the order fills at the trigger price, so its distance is measured from `triggerPriceUsd`, not from the current price.
 
 ```js
 // Example JSON response (market order):
@@ -202,6 +203,7 @@ jup perps open --asset SOL --side long --amount 0.2 --leverage 2 --dry-run
   "triggerPriceUsd": 65000,
   "sizeUsd": 20,
   "leverage": 2,
+  "liquidationPriceUsd": 32675.44,
   "signature": "4xK2...9zH1"
 }
 ```

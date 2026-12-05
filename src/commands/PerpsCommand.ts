@@ -409,6 +409,9 @@ export class PerpsCommand {
           triggerPriceUsd: Number(opts.limit),
           sizeUsd: NumberConverter.fromMicroUsd(res.quote.sizeUsdDelta),
           leverage: Number(res.quote.leverage),
+          liquidationPriceUsd: NumberConverter.fromMicroUsd(
+            res.quote.liquidationPriceUsd
+          ),
           signature: result.txid,
           ...(Config.dryRun && {
             transaction: res.serializedTxBase64,
@@ -437,6 +440,12 @@ export class PerpsCommand {
             ),
           },
           { label: "Leverage", value: `${res.quote.leverage}x` },
+          {
+            label: "Liq. Price",
+            value: Output.formatDollar(
+              NumberConverter.fromMicroUsd(res.quote.liquidationPriceUsd)
+            ),
+          },
           ...(!Config.dryRun
             ? [{ label: "Tx Signature", value: result.txid! }]
             : []),
