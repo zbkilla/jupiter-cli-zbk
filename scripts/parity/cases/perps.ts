@@ -609,7 +609,9 @@ export const cases: ParityCase[] = [
       const price = await priceOf(MINT_BY_ASSET.SOL!);
       return { LEGS: `${fmt(price * 0.9)},${fmt(price * 0.8)}` };
     },
-    // Leg 1 is the API's own quote; leg 2 merges into the same position.
+    // Without a position, leg 1 is the API's own quote (with one, the quote
+    // also subtracts the outstanding borrow fee); leg 2 merges into the same
+    // position.
     expect: (json) => {
       type Leg = {
         liquidationPriceUsd: number;
@@ -617,10 +619,15 @@ export const cases: ParityCase[] = [
         positionSizeUsd: number;
         sizeUsd: number;
       };
-      const legs = (json as { legs?: Leg[] }).legs ?? [];
+      const { legs = [], existingPositionSizeUsd } = json as {
+        legs?: Leg[];
+        existingPositionSizeUsd?: number;
+      };
       return (
         legs.length === 2 &&
-        legs[0]!.liquidationPriceUsd === legs[0]!.quotedLiquidationPriceUsd &&
+        (existingPositionSizeUsd !== 0 ||
+          legs[0]!.liquidationPriceUsd ===
+            legs[0]!.quotedLiquidationPriceUsd) &&
         legs[1]!.positionSizeUsd > legs[1]!.sizeUsd
       );
     },

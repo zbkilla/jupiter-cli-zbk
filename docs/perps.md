@@ -220,11 +220,14 @@ jup perps ladder --asset ETH --side long --legs 1300,1250 --amount 100 --input U
 
 - Read-only: quotes each leg with the perps API and never signs or submits. Uses the active key's wallet unless `--key` or `--address` is given (mutually exclusive)
 - Every limit order on a market and side fills into the same position. Each leg's own quote (`quotedLiquidationPriceUsd`, what `perps open --limit` shows) covers the current position plus that leg only, never the other legs. `liquidationPriceUsd` is the position after this leg and every earlier one has filled
-- Legs are taken in fill order (falling triggers for a long, rising for a short), whatever order `--legs` lists them in. Up to 20 legs
-- Leg 1 is the API's own quote. Later legs add each leg's size and collateral after open and price-impact fees; entry is the token-weighted average (`size / sum(legSize / trigger)`); the liquidation price uses the margin implied by leg 1's quote (0.27% of size: the close fee plus maintenance margin)
+- Legs are taken in fill order (falling triggers for a long, rising for a short), whatever order `--legs` lists them in. Up to 20 legs, at most 6 decimals each
+- Each row adds the leg's size and its collateral after open and price-impact fees to the position; entry is the token-weighted average (`size / sum(legSize / trigger)`). The liquidation price uses the margin (close fee plus maintenance margin) the API implies for the combined size: from leg 2 on, the command asks for a second quote, one order with legs 1..n's combined size and deposits. The margin is 0.27% of size up to about $250k and grows with size (0.28% near $500k, 0.29% near $1M)
+- On a wallet without a position, leg 1 is the API's own quote. On an existing position, the API's quote subtracts the outstanding borrow fee a second time, scaled by combined size over current size; the fee is settled once at the first fill, so leg 1's `liquidationPriceUsd` is slightly further away than `quotedLiquidationPriceUsd`
 - Borrow fees that accrue between fills are not included; they come out of collateral and move the liquidation price closer
-- `nextLegPastLiquidation` is `true` when the next leg's trigger is at or past this row's liquidation price. The position would be liquidated before that leg fills, so it and every later leg have `reachable: false`, and a warning is printed
-- `--amount` is leg 1's deposit in `--input` token units; leg `n` deposits `amount * multiplier^(n-1)`. Each leg still needs $10 of collateral at its trigger price, and BTC and ETH limit orders take only their own token or USDC as `--input`
+- `existingLiquidationPriceUsd` is the current position's liquidation price (`null` without one). `nextLegPastLiquidation` is `true` when the next leg's trigger is at, past, or within 0.1% of this row's liquidation price. `reachable` is `false` when, on a price path straight through the triggers, the position is liquidated before that leg triggers: the existing position for leg 1, the position after the earlier legs from then on. That row and every later one assume the position survived, and a warning is printed. Jupiter does not guarantee the order of a limit fill and a liquidation at nearly the same price, hence the 0.1%
+- What happens to legs still pending after a liquidation is not modelled: limit orders can exist without a position, so they may fill into a new one
+- Limit orders already pending on the wallet for the same market and side are not counted (the API's quotes ignore them too); the command lists them in a warning
+- `--amount` is leg 1's deposit in `--input` token units; leg `n` deposits `amount * multiplier^(n-1)`. Each leg still needs $10 of collateral at its trigger price, and BTC and ETH limit orders take only their own token or USDC as `--input`. An API rejection names the leg
 
 ```js
 // Example JSON response:
@@ -234,6 +237,7 @@ jup perps ladder --asset ETH --side long --legs 1300,1250 --amount 100 --input U
   "input": "USDC",
   "walletAddress": "G9BF...dg2h",
   "existingPositionSizeUsd": 0,
+  "existingLiquidationPriceUsd": null,
   "legs": [
     {
       "leg": 1,
@@ -243,7 +247,7 @@ jup perps ladder --asset ETH --side long --legs 1300,1250 --amount 100 --input U
       "quotedLiquidationPriceUsd": 52.397954,
       "positionSizeUsd": 216.92,
       "entryPriceUsd": 55,
-      "leverage": 20,
+      "leverage": 19.99,
       "liquidationPriceUsd": 52.397954,
       "liquidationDistancePct": -4.73,
       "nextLegPastLiquidation": true,
@@ -257,15 +261,15 @@ jup perps ladder --asset ETH --side long --legs 1300,1250 --amount 100 --input U
       "quotedLiquidationPriceUsd": 44.776433,
       "positionSizeUsd": 433.83998,
       "entryPriceUsd": 50.686275,
-      "leverage": 20,
-      "liquidationPriceUsd": 48.288311,
+      "leverage": 19.99,
+      "liquidationPriceUsd": 48.28831,
       "liquidationDistancePct": 2.74,
       "nextLegPastLiquidation": null,
       "reachable": false
     }
   ],
   "warnings": [
-    "Leg 2 at $47.000 is past the $52.398 liquidation price of leg 1: the position would be liquidated before it fills, so later legs never fill."
+    "Leg 2 at $47.000 is at, past or within 0.1% of the $52.398 liquidation price after leg 1: on a price path straight through the triggers, the position is liquidated before leg 2 triggers. Rows from leg 2 on assume it survived."
   ]
 }
 ```
