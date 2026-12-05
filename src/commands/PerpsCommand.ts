@@ -392,6 +392,7 @@ export class PerpsCommand {
       if (!res.serializedTxBase64) {
         throw new Error("API returned no transaction for limit order.");
       }
+      const quote = PerpsTx.limitOrderQuote(res.quote);
 
       const result = await PerpsTx.signAndExecute(
         signer,
@@ -407,11 +408,9 @@ export class PerpsCommand {
           asset,
           side,
           triggerPriceUsd: Number(opts.limit),
-          sizeUsd: NumberConverter.fromMicroUsd(res.quote.sizeUsdDelta),
-          leverage: Number(res.quote.leverage),
-          liquidationPriceUsd: NumberConverter.fromMicroUsd(
-            res.quote.liquidationPriceUsd
-          ),
+          sizeUsd: quote.sizeUsd,
+          leverage: quote.leverage,
+          liquidationPriceUsd: quote.liquidationPriceUsd,
           signature: result.txid,
           ...(Config.dryRun && {
             transaction: res.serializedTxBase64,
@@ -433,18 +432,11 @@ export class PerpsCommand {
             label: "Trigger Price",
             value: Output.formatDollar(Number(opts.limit)),
           },
-          {
-            label: "Size",
-            value: Output.formatDollar(
-              NumberConverter.fromMicroUsd(res.quote.sizeUsdDelta)
-            ),
-          },
+          { label: "Size", value: Output.formatDollar(quote.sizeUsd) },
           { label: "Leverage", value: `${res.quote.leverage}x` },
           {
             label: "Liq. Price",
-            value: Output.formatDollar(
-              NumberConverter.fromMicroUsd(res.quote.liquidationPriceUsd)
-            ),
+            value: Output.formatDollar(quote.liquidationPriceUsd),
           },
           ...(!Config.dryRun
             ? [{ label: "Tx Signature", value: result.txid! }]

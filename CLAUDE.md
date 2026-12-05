@@ -82,7 +82,7 @@ bun run ci
 - `JtxOrder` — JTX order sizing (collateral × leverage within margin and fee), price/size snapping, order limits
 - `DeltaNeutralVault` — ntbundle program: account decoders (bundle, oracle, user), deposit/withdraw instruction builders, unsigned v0 tx via @solana/kit
 - `JupStake` — reads a wallet's max-locked staked JUP from the governance escrow (JTX private-beta gate)
-- `PerpsTx` — perps sign helpers: `signAndExecute` (perps-api `/transaction/execute`) and `signAndSend` (straight to RPC via `Rpc`), plus `--key`/`--address` resolution
+- `PerpsTx` — perps sign helpers: `signAndExecute` (perps-api `/transaction/execute`) and `signAndSend` (straight to RPC via `Rpc`), plus `--key`/`--address` resolution and `limitOrderQuote` (limit order quote fields, validated before signing)
 - `TriggerOrder` — pure limit/DCA order logic: intent → payload mapping, target prices (USD, market cap, % from market), expiry/interval parsing, minimums
 - `OrderTokens` — token metadata lookup for order lists (symbols, decimals, UI amounts)
 - `RewardsCampaign` — campaign status/claim-window rules and campaign application validation

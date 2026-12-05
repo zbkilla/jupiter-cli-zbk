@@ -177,7 +177,7 @@ jup perps open --asset SOL --side long --amount 0.2 --leverage 2 --dry-run
 - `--asset` must be SOL, BTC, or ETH; other markets error with a pointer to `jup perps jtx open`
 - `--tp` and `--sl` cannot be combined with `--limit` (use `jup perps set` once the order fills); they pay out in the `--input` token
 - `--dry-run` previews the order without signing. The API simulates the transaction, returning entry price, size, leverage, liquidation price, and fees.
-- A limit order's `liquidationPriceUsd` is quoted as if the order fills at the trigger price, so its distance is measured from `triggerPriceUsd`, not from the current price.
+- A limit order's `liquidationPriceUsd` is the liquidation price of the position as it would stand once the order fills at the trigger price. For a new position, measure its distance from `triggerPriceUsd`, not from the current price. If the wallet already holds a position in the same market and side, the order adds to it, and `leverage` and `liquidationPriceUsd` describe the merged position, whose entry is the blended average.
 
 ```js
 // Example JSON response (market order):

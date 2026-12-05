@@ -6,7 +6,10 @@ import {
 } from "@solana/kit";
 import { HTTPError } from "ky";
 
-import { PerpsClient } from "../clients/PerpsClient.ts";
+import {
+  PerpsClient,
+  type IncreasePositionQuote,
+} from "../clients/PerpsClient.ts";
 import { Config } from "./Config.ts";
 import { NumberConverter } from "./NumberConverter.ts";
 import { Rpc } from "./Rpc.ts";
@@ -125,6 +128,30 @@ export class PerpsTx {
     return size * 100n >= positionSize * 99n
       ? positionSize.toString()
       : size.toString();
+  }
+
+  // Limit order quote fields in USD. Read before signing, so a malformed
+  // quote fails before the order is placed rather than after.
+  public static limitOrderQuote(
+    quote: Pick<
+      IncreasePositionQuote,
+      "sizeUsdDelta" | "leverage" | "liquidationPriceUsd"
+    >
+  ): { sizeUsd: number; leverage: number; liquidationPriceUsd: number } {
+    for (const field of ["sizeUsdDelta", "liquidationPriceUsd"] as const) {
+      if (!/^\d+$/.test(String(quote[field]))) {
+        throw new Error(
+          `Perps API returned an invalid ${field} in the limit order quote: ${quote[field]}`
+        );
+      }
+    }
+    return {
+      sizeUsd: NumberConverter.fromMicroUsd(quote.sizeUsdDelta),
+      leverage: Number(quote.leverage),
+      liquidationPriceUsd: NumberConverter.fromMicroUsd(
+        quote.liquidationPriceUsd
+      ),
+    };
   }
 
   public static normalizeSide(side: string): "long" | "short" {

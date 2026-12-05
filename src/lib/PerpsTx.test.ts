@@ -77,3 +77,40 @@ describe("PerpsTx.partialTpslSize", () => {
     );
   });
 });
+
+describe("PerpsTx.limitOrderQuote", () => {
+  // Live quote: SOL long, 0.19 SOL at 5x, trigger $55, no existing position.
+  const quote = {
+    sizeUsdDelta: "52067125",
+    leverage: "4.99",
+    liquidationPriceUsd: "44148364",
+  };
+
+  test("converts the quote's micro-USD fields to USD", () => {
+    expect(PerpsTx.limitOrderQuote(quote)).toEqual({
+      sizeUsd: 52.067125,
+      leverage: 4.99,
+      liquidationPriceUsd: 44.148364,
+    });
+  });
+
+  test("rejects a missing or malformed liquidation price", () => {
+    for (const liquidationPriceUsd of [null, undefined, "", "-1", "1.5"]) {
+      expect(() =>
+        PerpsTx.limitOrderQuote({
+          ...quote,
+          liquidationPriceUsd: liquidationPriceUsd as unknown as string,
+        })
+      ).toThrow("invalid liquidationPriceUsd");
+    }
+  });
+
+  test("rejects a missing size", () => {
+    expect(() =>
+      PerpsTx.limitOrderQuote({
+        ...quote,
+        sizeUsdDelta: null as unknown as string,
+      })
+    ).toThrow("invalid sizeUsdDelta");
+  });
+});
