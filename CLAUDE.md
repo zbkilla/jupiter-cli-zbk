@@ -46,6 +46,7 @@ bun run ci
 - `PerpsCommand` — `perps positions/markets/open/set/close/history`; registers the perps subgroups below. `PerpsCollateral` implements `perps set --add-collateral/--remove-collateral`
 - `PerpsJlpCommand` — `perps jlp info/mint/burn` (aliases `buy`/`sell`)
 - `PerpsLoansCommand` — `perps loans info/positions/history/borrow/repay`
+- `PerpsLadderCommand` — `perps ladder` (read-only preview of a limit order ladder: combined liquidation price after each fill)
 - `PerpsLeaderboardCommand` — `perps leaderboard/stats`
 - `PerpsDeltaNeutralCommand` — `perps delta-neutral info/history/positions/deposit/withdraw`
 - `PerpsJtxCommand` — `perps jtx markets/orderbook/positions/history/open/close/set` (orderbook markets on gum-api)
@@ -83,6 +84,7 @@ bun run ci
 - `DeltaNeutralVault` — ntbundle program: account decoders (bundle, oracle, user), deposit/withdraw instruction builders, unsigned v0 tx via @solana/kit
 - `JupStake` — reads a wallet's max-locked staked JUP from the governance escrow (JTX private-beta gate)
 - `PerpsTx` — perps sign helpers: `signAndExecute` (perps-api `/transaction/execute`) and `signAndSend` (straight to RPC via `Rpc`), plus `--key`/`--address` resolution and `limitOrderQuote` (limit order quote fields, validated before signing)
+- `PerpsLadder` — limit order ladder math: fill order, leg amounts, merging each leg into one position (token-weighted entry), liquidation price from the margin implied by the first leg's quote
 - `TriggerOrder` — pure limit/DCA order logic: intent → payload mapping, target prices (USD, market cap, % from market), expiry/interval parsing, minimums
 - `OrderTokens` — token metadata lookup for order lists (symbols, decimals, UI amounts)
 - `RewardsCampaign` — campaign status/claim-window rules and campaign application validation

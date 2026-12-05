@@ -1,6 +1,6 @@
 # Perpetual Futures Trading
 
-Requires: an active key for write commands. Read commands (`markets`, `leaderboard`, `jlp info`, `loans info`, `jtx markets`/`orderbook`, `delta-neutral info`/`history`, and any wallet read (`positions`, `history`, `stats`) with `--address`) need none. See [setup](setup.md).
+Requires: an active key for write commands. Read commands (`markets`, `leaderboard`, `jlp info`, `loans info`, `jtx markets`/`orderbook`, `delta-neutral info`/`history`, and any wallet read (`positions`, `history`, `stats`, `ladder`) with `--address`) need none. See [setup](setup.md).
 
 Every write command accepts the global `--dry-run`: it builds and previews the transaction without signing or submitting. In JSON the response gains `"dryRun": true`, `signature` is `null`, and the unsigned base64 `transaction` is included (`transactions` for `close --position all` and `close --order expired`).
 
@@ -205,6 +205,68 @@ jup perps open --asset SOL --side long --amount 0.2 --leverage 2 --dry-run
   "leverage": 2,
   "liquidationPriceUsd": 32675.44,
   "signature": "4xK2...9zH1"
+}
+```
+
+### Preview a ladder of limit orders
+
+```bash
+# Five SOL long legs, 10x, each leg deposits 1.3x the USDC of the one before
+jup perps ladder --asset SOL --side long --legs 55,53,51,49,47 --amount 11 --input USDC --leverage 10 --multiplier 1.3
+
+# Build on another wallet's current position
+jup perps ladder --asset ETH --side long --legs 1300,1250 --amount 100 --input USDC --leverage 5 --address <wallet-address>
+```
+
+- Read-only: quotes each leg with the perps API and never signs or submits. Uses the active key's wallet unless `--key` or `--address` is given (mutually exclusive)
+- Every limit order on a market and side fills into the same position. Each leg's own quote (`quotedLiquidationPriceUsd`, what `perps open --limit` shows) covers the current position plus that leg only, never the other legs. `liquidationPriceUsd` is the position after this leg and every earlier one has filled
+- Legs are taken in fill order (falling triggers for a long, rising for a short), whatever order `--legs` lists them in. Up to 20 legs
+- Leg 1 is the API's own quote. Later legs add each leg's size and collateral after open and price-impact fees; entry is the token-weighted average (`size / sum(legSize / trigger)`); the liquidation price uses the margin implied by leg 1's quote (0.27% of size: the close fee plus maintenance margin)
+- Borrow fees that accrue between fills are not included; they come out of collateral and move the liquidation price closer
+- `nextLegPastLiquidation` is `true` when the next leg's trigger is at or past this row's liquidation price. The position would be liquidated before that leg fills, so it and every later leg have `reachable: false`, and a warning is printed
+- `--amount` is leg 1's deposit in `--input` token units; leg `n` deposits `amount * multiplier^(n-1)`. Each leg still needs $10 of collateral at its trigger price, and BTC and ETH limit orders take only their own token or USDC as `--input`
+
+```js
+// Example JSON response:
+{
+  "asset": "SOL",
+  "side": "long",
+  "input": "USDC",
+  "walletAddress": "G9BF...dg2h",
+  "existingPositionSizeUsd": 0,
+  "legs": [
+    {
+      "leg": 1,
+      "triggerPriceUsd": 55,
+      "amount": 11,
+      "sizeUsd": 216.92,
+      "quotedLiquidationPriceUsd": 52.397954,
+      "positionSizeUsd": 216.92,
+      "entryPriceUsd": 55,
+      "leverage": 20,
+      "liquidationPriceUsd": 52.397954,
+      "liquidationDistancePct": -4.73,
+      "nextLegPastLiquidation": true,
+      "reachable": true
+    },
+    {
+      "leg": 2,
+      "triggerPriceUsd": 47,
+      "amount": 11,
+      "sizeUsd": 216.91998,
+      "quotedLiquidationPriceUsd": 44.776433,
+      "positionSizeUsd": 433.83998,
+      "entryPriceUsd": 50.686275,
+      "leverage": 20,
+      "liquidationPriceUsd": 48.288311,
+      "liquidationDistancePct": 2.74,
+      "nextLegPastLiquidation": null,
+      "reachable": false
+    }
+  ],
+  "warnings": [
+    "Leg 2 at $47.000 is past the $52.398 liquidation price of leg 1: the position would be liquidated before it fills, so later legs never fill."
+  ]
 }
 ```
 

@@ -15,6 +15,7 @@ import { PerpsCollateral } from "./PerpsCollateral.ts";
 import { PerpsDeltaNeutralCommand } from "./PerpsDeltaNeutralCommand.ts";
 import { PerpsJlpCommand } from "./PerpsJlpCommand.ts";
 import { PerpsJtxCommand } from "./PerpsJtxCommand.ts";
+import { PerpsLadderCommand } from "./PerpsLadderCommand.ts";
 import { PerpsLeaderboardCommand } from "./PerpsLeaderboardCommand.ts";
 import { PerpsLoansCommand } from "./PerpsLoansCommand.ts";
 
@@ -124,6 +125,7 @@ export class PerpsCommand {
       .action((opts) => this.history(opts));
     PerpsJlpCommand.register(perps);
     PerpsLoansCommand.register(perps);
+    PerpsLadderCommand.register(perps);
     PerpsLeaderboardCommand.register(perps);
     PerpsJtxCommand.register(perps);
     PerpsDeltaNeutralCommand.register(perps);

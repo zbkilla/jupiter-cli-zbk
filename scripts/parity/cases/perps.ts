@@ -584,6 +584,48 @@ export const cases: ParityCase[] = [
     }),
   },
   {
+    id: "ladder",
+    feature: "perps-order",
+    kind: "read",
+    args: [
+      "perps",
+      "ladder",
+      "--address",
+      WALLET,
+      "--asset",
+      "SOL",
+      "--side",
+      "long",
+      "--legs",
+      "$LEGS",
+      "--amount",
+      "11",
+      "--input",
+      "USDC",
+      "--leverage",
+      "5",
+    ],
+    resolve: async () => {
+      const price = await priceOf(MINT_BY_ASSET.SOL!);
+      return { LEGS: `${fmt(price * 0.9)},${fmt(price * 0.8)}` };
+    },
+    // Leg 1 is the API's own quote; leg 2 merges into the same position.
+    expect: (json) => {
+      type Leg = {
+        liquidationPriceUsd: number;
+        quotedLiquidationPriceUsd: number;
+        positionSizeUsd: number;
+        sizeUsd: number;
+      };
+      const legs = (json as { legs?: Leg[] }).legs ?? [];
+      return (
+        legs.length === 2 &&
+        legs[0]!.liquidationPriceUsd === legs[0]!.quotedLiquidationPriceUsd &&
+        legs[1]!.positionSizeUsd > legs[1]!.sizeUsd
+      );
+    },
+  },
+  {
     id: "open-with-tpsl",
     feature: "perps-order",
     kind: "tx",
