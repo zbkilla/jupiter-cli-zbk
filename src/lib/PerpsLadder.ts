@@ -197,6 +197,16 @@ export class PerpsLadder {
       : trigger >= liq * (1 - NEAR_LIQUIDATION);
   }
 
+  // Without the NEAR_LIQUIDATION buffer: the market crosses `liq` before it
+  // reaches `trigger`, or both at once.
+  public static strictlyPastLiquidation(
+    trigger: number,
+    liq: number,
+    side: Side
+  ): boolean {
+    return side === "long" ? trigger <= liq : trigger >= liq;
+  }
+
   public static build(
     side: Side,
     legs: LadderLeg[],

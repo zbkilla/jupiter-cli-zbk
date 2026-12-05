@@ -540,6 +540,28 @@ describe("PerpsLadder.build", () => {
   });
 });
 
+describe("PerpsLadder.pastLiquidation", () => {
+  // A long reaches a falling trigger before liquidation only if the trigger
+  // is more than 0.1% above it; a short, only if more than 0.1% below.
+  test("counts a trigger at or within 0.1% of liquidation, on both sides", () => {
+    expect(PerpsLadder.pastLiquidation(100.09, 100, "long")).toBe(true);
+    expect(PerpsLadder.pastLiquidation(100.11, 100, "long")).toBe(false);
+    expect(PerpsLadder.pastLiquidation(99.91, 100, "short")).toBe(true);
+    expect(PerpsLadder.pastLiquidation(99.89, 100, "short")).toBe(false);
+  });
+
+  test("without the buffer, only a trigger at or past liquidation", () => {
+    expect(PerpsLadder.strictlyPastLiquidation(100, 100, "long")).toBe(true);
+    expect(PerpsLadder.strictlyPastLiquidation(100.01, 100, "long")).toBe(
+      false
+    );
+    expect(PerpsLadder.strictlyPastLiquidation(100, 100, "short")).toBe(true);
+    expect(PerpsLadder.strictlyPastLiquidation(99.99, 100, "short")).toBe(
+      false
+    );
+  });
+});
+
 describe("PerpsLadder.fillOrder", () => {
   test("sorts falling for a long and rising for a short", () => {
     expect(PerpsLadder.fillOrder([51, 55, 53], "long")).toEqual([55, 53, 51]);

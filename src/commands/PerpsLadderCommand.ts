@@ -102,7 +102,7 @@ export class PerpsLadderCommand {
     };
     const legs: LadderLeg[] = [];
     let positionPubkey: string | null = null;
-    let totalInput = 0n;
+    let totalCollateral = 0n;
     let totalSize = 0n;
     for (const [i, triggerPriceUsd] of triggers.entries()) {
       const inputTokenAmount = NumberConverter.toChainAmount(
@@ -122,7 +122,7 @@ export class PerpsLadderCommand {
       const quote = res.quote;
       PerpsLadder.validate(quote);
       positionPubkey ??= res.positionPubkey;
-      totalInput += BigInt(inputTokenAmount);
+      totalCollateral += BigInt(quote.collateralUsdDelta);
       totalSize += BigInt(quote.sizeUsdDelta);
       const marginQuote =
         i === 0
@@ -130,8 +130,12 @@ export class PerpsLadderCommand {
           : (
               await quoteLeg(i + 1, {
                 asset,
-                inputToken,
-                inputTokenAmount: totalInput.toString(),
+                // Deposited as the legs' combined USD value. An own-token
+                // deposit of legs 1..n priced at this trigger alone could
+                // fall outside Jupiter's leverage limits. The margin does not
+                // depend on the input token.
+                inputToken: "USDC",
+                inputTokenAmount: totalCollateral.toString(),
                 side,
                 triggerPrice,
                 sizeUsdDelta: totalSize.toString(),
@@ -162,6 +166,18 @@ export class PerpsLadderCommand {
       )
       .map((o) => NumberConverter.fromMicroUsd(o.triggerPrice!));
 
+    const existingPositionSizeUsd = NumberConverter.fromMicroUsd(
+      (
+        BigInt(legs[0]!.quote.positionSizeUsd) -
+        BigInt(legs[0]!.quote.sizeUsdDelta)
+      ).toString()
+    );
+    if (existingPositionSizeUsd > 0 && existingLiquidationPriceUsd === null) {
+      throw new Error(
+        `The quote builds on position ${positionPubkey}, but it is not among the wallet's positions, so leg 1 can't be checked against its liquidation price.`
+      );
+    }
+
     const rows = PerpsLadder.build(
       side,
       legs,
@@ -169,28 +185,48 @@ export class PerpsLadderCommand {
         ? null
         : { liquidationPriceUsd: existingLiquidationPriceUsd }
     );
-    const existingPositionSizeUsd = NumberConverter.fromMicroUsd(
-      (
-        BigInt(legs[0]!.quote.positionSizeUsd) -
-        BigInt(legs[0]!.quote.sizeUsdDelta)
-      ).toString()
-    );
     const warnings: string[] = [];
     if (pendingTriggers.length > 0) {
       warnings.push(
-        `The wallet has ${pendingTriggers.length} pending ${asset} ${side} limit order${pendingTriggers.length === 1 ? "" : "s"} (${pendingTriggers.map((t) => Output.formatDollar(t)).join(", ")}). They fill into the same position and are not counted here.`
+        `The wallet has ${pendingTriggers.length} pending ${asset} ${side} limit order${pendingTriggers.length === 1 ? "" : "s"} (${pendingTriggers.map((t) => Output.formatDollar(t)).join(", ")}). ${pendingTriggers.length === 1 ? "It fills" : "They fill"} into the same position and ${pendingTriggers.length === 1 ? "is" : "are"} not counted here.`
       );
     }
-    if (rows[0] && !rows[0].reachable) {
+    // Why the first unreached leg is unreached: liquidation comes first on a
+    // price path straight through the triggers, or the trigger is within 0.1%
+    // of the liquidation price, too close to call.
+    let unreachedStatus = "";
+    let firstUnreached = 0;
+    const unreached = (
+      leg: number,
+      trigger: number,
+      liq: number,
+      after: string
+    ) => {
+      const past = PerpsLadder.strictlyPastLiquidation(trigger, liq, side);
+      unreachedStatus = past ? "no: liquidated first" : "no: too close to call";
+      firstUnreached = leg;
+      const where = past
+        ? `is at or past the ${Output.formatDollar(liq)} liquidation price ${after}: on a price path straight through the triggers, the position is liquidated before leg ${leg} triggers`
+        : `is within 0.1% of the ${Output.formatDollar(liq)} liquidation price ${after}: too close to call which comes first, so it is treated as liquidated first`;
       warnings.push(
-        `Leg 1 at ${Output.formatDollar(triggers[0]!)} is at, past or within 0.1% of the existing position's ${Output.formatDollar(existingLiquidationPriceUsd!)} liquidation price: on a price path straight through the triggers, the position is liquidated before leg 1 triggers. Every row assumes it survived.`
+        `Leg ${leg} at ${Output.formatDollar(trigger)} ${where}. Rows from leg ${leg} on assume the position survived.`
+      );
+    };
+    if (rows[0] && !rows[0].reachable) {
+      unreached(
+        1,
+        triggers[0]!,
+        existingLiquidationPriceUsd!,
+        "of the existing position"
       );
     }
     for (const r of rows) {
       if (r.reachable && r.nextLegPastLiquidation) {
-        const filled = r.leg === 1 ? "leg 1" : `legs 1-${r.leg}`;
-        warnings.push(
-          `Leg ${r.leg + 1} at ${Output.formatDollar(triggers[r.leg]!)} is at, past or within 0.1% of the ${Output.formatDollar(r.liquidationPriceUsd)} liquidation price after ${filled}: on a price path straight through the triggers, the position is liquidated before leg ${r.leg + 1} triggers. Rows from leg ${r.leg + 1} on assume it survived.`
+        unreached(
+          r.leg + 1,
+          triggers[r.leg]!,
+          r.liquidationPriceUsd,
+          `after ${r.leg === 1 ? "leg 1" : `legs 1-${r.leg}`}`
         );
       }
     }
@@ -240,7 +276,13 @@ export class PerpsLadderCommand {
         leverage: `${r.leverage}x`,
         liq: Output.formatDollar(r.liquidationPriceUsd),
         distance: Output.formatPercentageChange(r.liquidationDistancePct),
-        reachable: r.reachable ? "yes" : chalk.red("no: liquidated first"),
+        reachable: r.reachable
+          ? "yes"
+          : chalk.red(
+              r.leg === firstUnreached
+                ? unreachedStatus
+                : `no: after leg ${firstUnreached}`
+            ),
       })),
     });
     for (const w of warnings) {
