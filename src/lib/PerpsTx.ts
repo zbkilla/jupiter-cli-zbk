@@ -145,6 +145,11 @@ export class PerpsTx {
         );
       }
     }
+    if (!/^\d+(\.\d+)?$/.test(String(quote.leverage))) {
+      throw new Error(
+        `Perps API returned an invalid leverage in the limit order quote: ${quote.leverage}`
+      );
+    }
     return {
       sizeUsd: NumberConverter.fromMicroUsd(quote.sizeUsdDelta),
       leverage: Number(quote.leverage),

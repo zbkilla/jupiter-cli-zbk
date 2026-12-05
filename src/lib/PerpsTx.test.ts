@@ -113,4 +113,15 @@ describe("PerpsTx.limitOrderQuote", () => {
       })
     ).toThrow("invalid sizeUsdDelta");
   });
+
+  test("rejects a missing or malformed leverage", () => {
+    for (const leverage of [null, undefined, "", "-2", "5x"]) {
+      expect(() =>
+        PerpsTx.limitOrderQuote({
+          ...quote,
+          leverage: leverage as unknown as string,
+        })
+      ).toThrow("invalid leverage");
+    }
+  });
 });
